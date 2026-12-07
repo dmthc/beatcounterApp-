@@ -38,7 +38,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,syste
 .beats div.on.b1{background:var(--red);color:#fff}
 .phr{display:grid;gap:7px;margin-top:14px}
 .ph{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.4em;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
-.phr{gap:6px}.ph .tr{height:10px}
+.phr{gap:6px}.ph .tr{height:14px;position:relative}
+.ph .tr::after{content:'';position:absolute;inset:0;pointer-events:none;
+ background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--g) - 3px),var(--panel) calc(100%/var(--g) - 3px) calc(100%/var(--g))),
+ repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--n) - 1.5px),var(--panel) calc(100%/var(--n) - 1.5px) calc(100%/var(--n)))}
 .ph b{font:400 18px Anton,Impact,sans-serif;color:var(--ink)}
 .ph .tr{height:12px;background:#222227;border-radius:6px;overflow:hidden}.ph .tr i{display:block;height:100%;width:0;border-radius:6px}
 .ph span{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -331,7 +334,9 @@ class BeatCore {
 const $ = id => document.getElementById(id);
 const LEVELS = [4, 8, 16, 32, 64, 128];
 const COL = n => n >= 128 ? 'var(--cy)' : n >= 64 ? 'var(--yel)' : n >= 32 ? 'var(--red)' : n >= 16 ? 'var(--ink)' : n >= 8 ? 'var(--grn)' : 'var(--gry)';
-$('phr').innerHTML = LEVELS.map(n => `<div class="ph"><b>${n}</b><div class="tr"><i id="m${n}" style="background:${COL(n)}"></i></div><span id="t${n}">–</span></div>`).join('');
+// Striche: bis 32 Takte jeder Takt, darüber alle 4 bzw. 8 Takte; dicke Striche alle 4 Takte (bzw. 16/32)
+const TICK = n => n <= 32 ? [n, Math.max(1, n / 4)] : n === 64 ? [16, 4] : [16, 4];
+$('phr').innerHTML = LEVELS.map(n => `<div class="ph"><b>${n}</b><div class="tr" style="--n:${TICK(n)[0]};--g:${TICK(n)[1]}"><i id="m${n}" style="background:${COL(n)}"></i></div><span id="t${n}">–</span></div>`).join('');
 const beatEls = [...$('beats').children];
 
 let ctx = null, core = null, node = null, src = null, stream = null, running = false, wake = null;

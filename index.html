@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Beatcounter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Werkzeug für die Tanzfläche, laut, sofort lesbar im Dunkeln.
+   IDEA: ein Mischpult-Display mit Warnlampen, das Takte wie ein Lauflicht zählt.
+   PICTURE: riesige Taktzahl, vier Zählzeit-Felder, Phrasenbalken; Vollbild-Blitz bei 16/32/64.
+   COLOUR and TYPE: Schwarz, Weiß, Signalrot; Stufen Weiß/Rot/Gelb/Cyan. Anton für Zahlen, Archivo für Text.
+   LAYOUT: eine Spalte, Anzeige oben, große Daumen-Tasten unten. */
+:root{color-scheme:dark;--bg:#0b0b0c;--panel:#17171a;--line:#2a2a2f;--ink:#f4f4f2;--mute:#9a9aa2;--red:#ff2a3d;--yel:#ffd400;--cy:#00e1ff;--lv:var(--ink)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px 28px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;align-items:center;gap:10px}
+.bpm{font:400 clamp(34px,10vw,48px)/1 Anton,Impact,sans-serif;letter-spacing:.5px}
+.bpm small{font:600 13px Archivo,sans-serif;color:var(--mute);margin-left:4px}
+.stat{margin-left:auto;text-align:right;font-size:13px;color:var(--mute)}
+.pill{display:inline-block;padding:4px 10px;border-radius:99px;background:var(--panel);color:var(--ink);font-weight:600;font-size:13px}
+.pill.ok{background:#173a22;color:#7dffa6}.pill.br{background:#3a2c06;color:var(--yel)}.pill.no{background:#3a0f14;color:#ff8a95}
+.meter{height:4px;background:var(--line);border-radius:2px;margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--mute)}
+.stage{position:relative;background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:14px 14px 16px;transition:border-color .15s}
+.stage.warn{animation:warn calc(var(--p,.25s)) steps(2) infinite;border-color:var(--lv)}
+@keyframes warn{50%{border-color:var(--line)}}
+.barlbl{font-size:13px;color:var(--mute);font-weight:600}
+.bar{font:400 clamp(110px,40vw,190px)/.9 Anton,Impact,sans-serif;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0 10px}
+.beats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.beats div{aspect-ratio:1/0.8;border-radius:12px;background:#222227;display:grid;place-items:center;font:400 clamp(28px,9vw,44px)/1 Anton,Impact,sans-serif;color:#55555d;transition:background .06s}
+.beats div.on{background:var(--ink);color:var(--bg)}
+.beats div.on.b1{background:var(--red);color:#fff}
+.phr{display:grid;gap:7px;margin-top:14px}
+.ph{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.4em;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.ph b{font:400 18px Anton,Impact,sans-serif;color:var(--ink)}
+.ph .tr{height:12px;background:#222227;border-radius:6px;overflow:hidden}.ph .tr i{display:block;height:100%;width:0;border-radius:6px}
+.ph span{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.flash{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;z-index:5;font:400 clamp(160px,60vw,340px)/1 Anton,Impact,sans-serif;color:#000}
+.flash.go{animation:fl .9s ease-out}
+@keyframes fl{0%{opacity:1}60%{opacity:.85}100%{opacity:0}}
+button,select,label.btn{font:700 16px Archivo,sans-serif;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:14px;min-height:52px;padding:8px 10px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97)}
+button:focus-visible,select:focus-visible,input:focus-visible+span{outline:3px solid var(--cy);outline-offset:2px}
+.start{background:var(--ink);color:var(--bg);border:0;min-width:116px}
+.start.run{background:var(--red);color:#fff}
+.one{width:100%;min-height:76px;font-size:22px;background:var(--red);border:0;color:#fff;letter-spacing:.3px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grp{font-size:12px;color:var(--mute);margin:4px 2px -4px;font-weight:600}
+.tog{display:flex;align-items:center;gap:10px;font-size:15px;padding:6px 2px}
+.tog input{width:24px;height:24px;accent-color:var(--red)}
+.set{display:grid;gap:10px;background:var(--panel);border-radius:14px;padding:12px}
+.set label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.set select{width:100%}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.on2{background:var(--ink);color:var(--bg)}
+details{background:var(--panel);border-radius:14px;padding:4px 14px;font-size:15px}
+summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px}
+details p,details li{color:#cfcfd3;max-width:65ch}
+.err{background:#3a0f14;color:#ffd0d5;border-radius:12px;padding:12px;font-size:15px;display:none}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+@media (prefers-reduced-motion:reduce){.flash.go{animation-duration:.01s}.stage.warn{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <button id="go" class="start">Start</button>
+    <div><div class="bpm"><span id="bpm">–</span><small>BPM</small></div></div>
+    <div class="stat"><span id="st" class="pill">Bereit</span><div class="meter"><i id="lvl"></i></div></div>
+  </div>
+  <div id="err" class="err"></div>
+
+  <div id="stage" class="stage">
+    <div class="barlbl">Takt</div>
+    <div id="bar" class="bar">–</div>
+    <div class="beats" id="beats"><div class="b1">1</div><div>2</div><div>3</div><div>4</div></div>
+    <div class="phr" id="phr"></div>
+  </div>
+
+  <button id="one" class="one">Jetzt ist Takt 1</button>
+  <div class="grp">Zählzeit verschieben · Takt korrigieren</div>
+  <div class="row">
+    <button id="bm">Zz −1</button><button id="bp">Zz +1</button>
+    <button id="tm">Takt −1</button><button id="tp">Takt +1</button>
+  </div>
+  <div class="grp">Tempo</div>
+  <div class="row3">
+    <button id="half">÷2</button><button id="dbl">×2</button><button id="hold">Tempo halten</button>
+  </div>
+
+  <div class="set">
+    <label>Tempobereich (nur Tempi in diesem Bereich werden gesucht)
+      <select id="range">
+        <option value="130">130–260 BPM</option>
+        <option value="170" selected>170–340 BPM (Hardcore, Terror)</option>
+        <option value="220">220–440 BPM (schneller Terror, Speedcore)</option>
+        <option value="300">300–600 BPM (Speedcore)</option>
+        <option value="custom" hidden>eigener Bereich</option>
+      </select>
+    </label>
+    <label class="tog"><input type="checkbox" id="auto" checked><span>Nach Break oder Intro beim Einsatz der Kick wieder bei Takt 1 starten</span></label>
+    <label>Anzeige-Versatz: <span id="offv">40 ms</span> früher (gleicht die Mikrofon-Verzögerung aus)
+      <input type="range" id="off" min="0" max="200" step="5" value="40">
+    </label>
+    <label class="btn file" style="text-align:center;display:block">Audiodatei abspielen statt Mikrofon
+      <input type="file" id="file" accept="audio/*">
+    </label>
+  </div>
+
+  <details>
+    <summary>So funktioniert's und wo die Grenzen sind</summary>
+    <ul>
+      <li>Die App hört über das Mikrofon auf Kick-Anschläge, misst daraus das Tempo und läuft mit einem eigenen Raster weiter, auch wenn kurz keine Kick da ist.</li>
+      <li>Gesucht wird nur im eingestellten Tempobereich. Das verhindert, dass 250 BPM als 125 erkannt werden. Liegt ein Track außerhalb, zeigt sie die Hälfte oder das Doppelte. Dann ÷2 oder ×2 drücken.</li>
+      <li>Wo Takt 1 liegt, kann die App nicht sicher hören. Sie startet beim Einsetzen der Kick nach einem Break oder Intro neu bei Takt 1, weil Drops im Hardcore fast immer dort beginnen. Stimmt das nicht, einmal auf dem ersten Schlag „Jetzt ist Takt 1“ tippen.</li>
+      <li>Hervorgehoben wird der Beginn jedes 16. Takts (weiß), 32. (rot), 64. (gelb), 128. und mehr (cyan). Der Rahmen blinkt im letzten Takt davor.</li>
+      <li>Getestet habe ich die Erkennung mit künstlich erzeugten Hardcore-Kicks von 175 bis 400 BPM inklusive Handy-typischem Bassverlust. Mit echter Musik in einem lauten Club kann es schlechter laufen, vor allem bei Kickrolls, Halftime-Parts oder wenn das Handy in der Tasche ist.</li>
+      <li>Das Display bleibt an, solange die App läuft (falls der Browser das unterstützt).</li>
+    </ul>
+  </details>
+</div>
+<div id="flash" class="flash"></div>
+
+<script>
+/* BeatCore: Onset-Erkennung, Tempo, Phase, Beat-Zählung. Reines JS, ohne DOM. */
+class BeatCore {
+  constructor(sr, opt = {}) {
+    this.sr = sr;
+    this.hop = 2 ** Math.round(Math.log2(sr / 375));
+    this.fr = sr / this.hop;
+    this.lo = opt.lo || 170;               // Tempobereich [lo, 2*lo)
+    this.autoReset = opt.autoReset !== false;
+    this.holdTempo = false;
+    this.bqL = [BeatCore.bq('lp', 300, 0.7, sr), BeatCore.bq('lp', 300, 0.7, sr)];
+    this.bqF = [BeatCore.bq('hp', 40, 0.7, sr)];
+    this.cap = Math.round(this.fr * 8);
+    this.odf = new Float32Array(this.cap); this.low = new Float32Array(this.cap);
+    this.n = 0;                             // Anzahl ODF-Frames
+    this.acc = 0; this.eL = 0; this.eF = 0;
+    this.hL = [0, 0, 0, 0]; this.hF = [0, 0, 0, 0];
+    this.avgL = 1e-6; this.avgF = 1e-6; this.rms = 0;
+    this.sinceUpd = 0;
+    this.S = null;
+    this.P = 0; this.A = 0; this.locked = false; this.conf = 0;
+    this.jumpVotes = 0;
+    this.actRef = 0; this.peakRef = 0; this.inBreak = false; this.breakT = 0;
+    this.idx = -1; this.lastBeat = -1e9; this.nextBeat = null;
+    this.ref = 0; this.refT = null; this.refUntil = 0;                           // Beat-Index von Takt 1 / Zählzeit 1
+    this.events = [];
+  }
+  static bq(type, f, q, sr) {
+    const w = 2 * Math.PI * f / sr, c = Math.cos(w), al = Math.sin(w) / (2 * q);
+    let b0, b1, b2;
+    if (type === 'lp') { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; }
+    else { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; }
+    const a0 = 1 + al;
+    return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: -2 * c / a0, a2: (1 - al) / a0, z1: 0, z2: 0 };
+  }
+  static run(f, x) { const y = f.b0 * x + f.z1; f.z1 = f.b1 * x - f.a1 * y + f.z2; f.z2 = f.b2 * x - f.a2 * y; return y; }
+  setRange(lo) { this.lo = lo; this.S = null; this.locked = false; this.nextBeat = null; }
+  t(frame) { return (frame + 0.5) * this.hop / this.sr; }      // Zeit eines ODF-Frames
+  get now() { return this.n * this.hop / this.sr; }
+  get bpm() { return this.P ? 60 / this.P : 0; }
+  at(i) { return this.odf[((i % this.cap) + this.cap) % this.cap]; }
+
+  push(buf) {
+    for (let i = 0; i < buf.length; i++) {
+      let x = buf[i], l = x;
+      for (const f of this.bqL) l = BeatCore.run(f, l);
+      const h = BeatCore.run(this.bqF[0], x);
+      this.eL += l * l; this.eF += h * h;
+      if (++this.acc === this.hop) this.frame();
+    }
+  }
+  frame() {
+    const eL = this.eL / this.hop, eF = this.eF / this.hop;
+    this.acc = 0; this.eL = 0; this.eF = 0;
+    const k = 1 / (this.fr * 3);
+    this.avgL += (eL - this.avgL) * k; this.avgF += (eF - this.avgF) * k;
+    this.rms = Math.sqrt(eF);
+    const L = Math.log1p(20 * eL / (this.avgL + 1e-9)), F = Math.log1p(20 * eF / (this.avgF + 1e-9));
+    const dL = Math.max(0, L - this.hL[0]), dF = Math.max(0, F - this.hF[0]);
+    this.hL.shift(); this.hL.push(L); this.hF.shift(); this.hF.push(F);
+    const quiet = this.avgF < 1e-7;
+    this.odf[this.n % this.cap] = quiet ? 0 : dL + 0.4 * dF;
+    this.low[this.n % this.cap] = quiet ? 0 : dL;
+    this.n++;
+    if (++this.sinceUpd >= Math.round(this.fr * 0.2)) { this.sinceUpd = 0; this.update(); }
+  }
+
+  update() {
+    const fr = this.fr, N = Math.min(this.n, Math.round(fr * 6));
+    if (N < fr * 2.5) return;
+    // Break-Erkennung über Onset-Aktivität der letzten Sekunde
+    const W1 = Math.round(fr);
+    let act = 0;
+    for (let i = this.n - W1; i < this.n; i++) act += this.low[((i % this.cap) + this.cap) % this.cap];
+    act /= W1;
+    if (!this.inBreak && this.locked && this.actRef > 0 && act < 0.3 * this.actRef) {
+      this.inBreak = true; this.breakT = this.now; this.events.push({ type: 'break', t: this.now });
+    } else if (this.inBreak && act > 0.6 * this.actRef) {
+      this.endBreak();
+    } else if (!this.inBreak && this.locked && this.actRef > 0 && act > 2.5 * this.actRef) {
+      this.endBreak(); this.actRef = act;          // Kick setzt nach Intro ein
+    }
+    if (this.inBreak) return;                       // Schwungrad: Raster läuft weiter
+    if (this.locked) this.actRef += (act - this.actRef) * (this.actRef ? 0.015 : 1);
+    else this.actRef = Math.max(this.actRef, act * 0.8);
+
+    // Tempo per Autokorrelation mit Oberton-Kamm, nur im Bereich [lo, 2lo)
+    const x = new Float32Array(N); let m = 0;
+    for (let i = 0; i < N; i++) { x[i] = this.at(this.n - N + i); m += x[i]; }
+    m /= N; for (let i = 0; i < N; i++) x[i] -= m;
+    const Lmin = Math.floor(fr * 30 / this.lo), Lmax = Math.ceil(fr * 60 / this.lo);
+    const need = Math.min(N - 1, 4 * Lmax + 4), ac = new Float32Array(need + 1);
+    for (let L = 0; L <= need; L++) { let s = 0; for (let i = L; i < N; i++) s += x[i] * x[i - L]; ac[L] = s / (N - L); }
+    if (ac[0] <= 0) return;
+    const sc = new Float32Array(Lmax + 2);
+    for (let L = Lmin; L <= Lmax + 1; L++) {
+      let s = ac[L], w = 1;
+      for (let h = 2; h <= 4 && h * L <= need; h++) { s += ac[h * L] / h; w += 1 / h; }
+      sc[L] = s / w / ac[0];
+    }
+    if (!this.S || this.S.length !== sc.length) this.S = sc.slice();
+    else if (!this.holdTempo) for (let L = Lmin; L <= Lmax + 1; L++) this.S[L] = 0.85 * this.S[L] + 0.15 * sc[L];
+    let best = Lmin, mean = 0;
+    for (let L = Lmin; L <= Lmax; L++) { mean += this.S[L]; if (this.S[L] > this.S[best]) best = L; }
+    mean /= (Lmax - Lmin + 1);
+    let Lb = best;
+    if (best > Lmin && best < Lmax + 1) {
+      const a = this.S[best - 1], b = this.S[best], c = this.S[best + 1], d = a - 2 * b + c;
+      if (d < 0) Lb = best + 0.5 * (a - c) / d;
+    }
+    this.conf = Math.max(0, Math.min(1, (this.S[best] - mean) * 4));
+    if (this.conf < 0.08 && !this.locked) return;
+    const Pf = this.holdTempo && this.P ? this.P * fr : Lb;   // Periode in Frames
+    this.phase(Pf);
+  }
+
+  phase(Pf) {
+    const fr = this.fr, W = Math.round(fr * 3), K = Math.floor(W / Pf);
+    let bestPhi = 0, bestS = -1;
+    for (let phi = 0; phi < Math.ceil(Pf); phi++) {
+      let s = 0;
+      for (let k = 0; k < K; k++) {
+        const i = Math.round(this.n - 1 - phi - k * Pf);
+        s += Math.max(this.at(i - 1), this.at(i), this.at(i + 1)) * (1 - k / (K + 2));
+      }
+      if (s > bestS) { bestS = s; bestPhi = phi; }
+    }
+    const beatT = this.t(this.n - 1 - bestPhi), P = Pf / fr;
+    if (!this.locked) { this.P = P; this.A = beatT; this.locked = true; this.realign(); this.events.push({ type: 'lock', t: this.now }); return; }
+    const k = Math.round((beatT - this.A) / this.P), g = this.A + k * this.P;
+    let err = beatT - g;
+    if (Math.abs(err) > this.P / 2) err -= Math.sign(err) * this.P;
+    if (Math.abs(err) > 0.22 * this.P) {
+      if (++this.jumpVotes >= 4) { this.A = beatT; this.jumpVotes = 0; }
+      else this.A = g;
+    } else { this.jumpVotes = 0; this.A = g + 0.3 * err; }
+    this.P = P;
+    this.realign();
+  }
+
+  realign() {
+    if (!this.locked) return;
+    const from = this.idx < 0 ? this.now - 0.05 : this.lastBeat + 0.5 * this.P;
+    this.nextBeat = this.A + Math.ceil((from - this.A) / this.P) * this.P;
+  }
+
+  endBreak() {
+    this.inBreak = false;
+    // erste kräftige Kick der letzten ~0.8 s suchen
+    const fr = this.fr, W = Math.round(fr * 0.8);
+    let mx = 0; for (let i = this.n - W; i < this.n; i++) mx = Math.max(mx, this.at(i));
+    let t0 = null;
+    for (let i = this.n - W; i < this.n; i++) {
+      const v = this.at(i);
+      if (v > 0.5 * mx && v >= this.at(i - 1) && v >= this.at(i + 1)) { t0 = this.t(i); break; }
+    }
+    this.events.push({ type: 'drop', t: this.now });
+    if (t0 === null) return;
+    this.A = t0; this.jumpVotes = 0;
+    this.realign();
+    if (this.autoReset && this.idx >= 0) {
+      this.ref = this.idx + 1 + Math.round((t0 - this.nextBeat) / this.P);
+      this.refT = t0; this.refUntil = t0 + 3;       // nachjustieren, bis Tempo wieder sicher sitzt
+      this.events.push({ type: 'reset', t: t0 });
+    }
+  }
+
+  // Beats bis Zeit t ausgeben
+  advance(t) {
+    const out = [];
+    while (this.locked && this.nextBeat !== null && this.nextBeat <= t) {
+      this.idx++; this.lastBeat = this.nextBeat;
+      if (this.refT != null) {
+        this.ref = this.idx - Math.round((this.lastBeat - this.refT) / this.P);
+        if (this.lastBeat > this.refUntil) this.refT = null;
+      }
+      out.push({ t: this.lastBeat, idx: this.idx });
+      this.nextBeat = this.A + Math.ceil((this.lastBeat + 0.5 * this.P - this.A) / this.P) * this.P;
+    }
+    return out;
+  }
+  // Takt/Zählzeit für einen Beat-Index
+  pos(idx) {
+    const d = idx - this.ref;
+    return { beat: ((d % 4) + 4) % 4 + 1, bar: Math.floor(d / 4) + 1 };
+  }
+  // "Hier ist Takt 1": Beat, der Zeit t am nächsten liegt
+  markOne(t) {
+    if (this.idx < 0 || !this.P) return false;
+    this.ref = this.idx + Math.round((t - this.lastBeat) / this.P);
+    this.refT = null;
+    return true;
+  }
+}
+
+
+{
+const $ = id => document.getElementById(id);
+const LEVELS = [16, 32, 64, 128];
+const COL = n => n >= 128 ? 'var(--cy)' : n >= 64 ? 'var(--yel)' : n >= 32 ? 'var(--red)' : 'var(--ink)';
+$('phr').innerHTML = LEVELS.map(n => `<div class="ph"><b>${n}</b><div class="tr"><i id="m${n}" style="background:${COL(n)}"></i></div><span id="t${n}">–</span></div>`).join('');
+const beatEls = [...$('beats').children];
+
+let ctx = null, core = null, node = null, src = null, stream = null, running = false, wake = null;
+let lastPerf = 0, lastNow = 0, curIdx = -1, offset = 0.04;
+let opts = { lo: 170, auto: true, hold: false };
+try { Object.assign(opts, JSON.parse(localStorage.getItem('bc-opts') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('bc-opts', JSON.stringify({ ...opts, off: offset })); } catch (e) {} };
+try { const o = JSON.parse(localStorage.getItem('bc-opts') || '{}'); if (o.off != null) offset = o.off; } catch (e) {}
+const preset = ['130', '170', '220', '300'];
+$('range').value = preset.includes(String(opts.lo)) ? String(opts.lo) : 'custom';
+$('auto').checked = opts.auto; $('off').value = Math.round(offset * 1000); $('offv').textContent = Math.round(offset * 1000) + ' ms';
+
+function showErr(msg) { $('err').textContent = msg; $('err').style.display = msg ? 'block' : 'none'; }
+function status(txt, cls) { const s = $('st'); s.textContent = txt; s.className = 'pill ' + (cls || ''); }
+
+const WORKLET = `class Tap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1024);this.i=0}
+process(inp){const c=inp[0]&&inp[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.i++]=c[k];if(this.i===1024){this.port.postMessage(this.b);this.b=new Float32Array(1024);this.i=0}}}return true}}
+registerProcessor('tap',Tap)`;
+
+async function setupGraph(input) {
+  core = new BeatCore(ctx.sampleRate, { lo: opts.lo, autoReset: opts.auto });
+  core.holdTempo = opts.hold; curIdx = -1;
+  const sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);
+  const feed = buf => { core.push(buf); lastPerf = performance.now(); lastNow = core.now; };
+  try {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+    await ctx.audioWorklet.addModule(url);
+    node = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 1 });
+    node.port.onmessage = e => feed(e.data);
+  } catch (e) {
+    node = ctx.createScriptProcessor(1024, 1, 1);
+    node.onaudioprocess = e => feed(e.inputBuffer.getChannelData(0));
+  }
+  input.connect(node); node.connect(sink);
+}
+
+async function startMic() {
+  showErr('');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showErr('Dieser Browser erlaubt hier keinen Mikrofonzugriff. Die Seite muss über https geöffnet werden (z. B. GitHub Pages), nicht als Datei oder in einer Vorschau.'); return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    showErr('Kein Zugriff aufs Mikrofon (' + e.name + '). Bitte im Browser für diese Seite erlauben und neu starten.'); return;
+  }
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  await ctx.resume();
+  await setupGraph(ctx.createMediaStreamSource(stream));
+  begin();
+}
+
+async function startFile(f) {
+  stop(); showErr('');
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  await ctx.resume();
+  let buf;
+  try { buf = await ctx.decodeAudioData(await f.arrayBuffer()); }
+  catch (e) { showErr('Diese Datei kann der Browser nicht lesen.'); ctx.close(); ctx = null; return; }
+  src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination);
+  await setupGraph(src); src.onended = () => stop(); src.start();
+  begin();
+}
+
+function begin() {
+  running = true; $('go').textContent = 'Stop'; $('go').classList.add('run'); status('Hört zu …');
+  requestWake(); requestAnimationFrame(loop);
+}
+function stop() {
+  running = false;
+  try { src && src.stop(); } catch (e) {}
+  stream && stream.getTracks().forEach(t => t.stop());
+  ctx && ctx.close(); ctx = null; src = null; stream = null; node = null;
+  $('go').textContent = 'Start'; $('go').classList.remove('run'); status('Bereit');
+  wake && wake.release().catch(() => {}); wake = null;
+  $('stage').classList.remove('warn');
+}
+async function requestWake() { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') requestWake(); });
+
+function flash(text, col) {
+  const f = $('flash'); f.textContent = text; f.style.background = col;
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+}
+
+function render(idx, isNew) {
+  const p = core.pos(idx), b0 = p.bar - 1;
+  $('bar').textContent = p.bar >= 1 ? p.bar : '–';
+  beatEls.forEach((el, i) => el.classList.toggle('on', i === p.beat - 1));
+  for (const n of LEVELS) {
+    const m = ((b0 % n) + n) % n;
+    $('m' + n).style.width = ((m + p.beat / 4) / n * 100) + '%';
+    $('t' + n).textContent = (m + 1) + ' / ' + n;
+  }
+  // nächster Phrasenwechsel: Warnung im letzten Takt davor
+  const nb = b0 + 1; let lv = 0;
+  if (nb > 0 && nb % 16 === 0) { lv = 16; while (nb % (lv * 2) === 0) lv *= 2; }
+  const st = $('stage');
+  if (lv) { st.style.setProperty('--lv', COL(lv)); st.style.setProperty('--p', (core.P || .25) + 's'); st.classList.add('warn'); }
+  else st.classList.remove('warn');
+  if (isNew && p.beat === 1) {
+    if (b0 > 0 && b0 % 16 === 0) { let l = 16; while (b0 % (l * 2) === 0) l *= 2; flash(l, COL(l)); }
+    else if (b0 === 0) flash('1', 'var(--red)');
+  }
+}
+
+function loop() {
+  if (!running || !core) return;
+  const t = lastNow + Math.min(0.15, (performance.now() - lastPerf) / 1000) + offset;
+  const out = core.advance(t);
+  if (out.length) { curIdx = out[out.length - 1].idx; render(curIdx, true); }
+  for (const e of core.events.splice(0)) if (e.type === 'reset' && curIdx >= 0) render(curIdx, false);
+  $('bpm').textContent = core.locked ? Math.round(core.bpm) : '–';
+  $('lvl').style.width = Math.min(100, core.rms * 300) + '%';
+  if (core.avgF < 1e-7) status('Kein Signal', 'no');
+  else if (!core.locked) status('Hört zu …');
+  else if (core.inBreak) status('Break · zählt weiter', 'br');
+  else if (core.conf < 0.15) status('Unsicher', 'no');
+  else status(opts.hold ? 'Tempo gehalten' : 'Läuft', 'ok');
+  requestAnimationFrame(loop);
+}
+
+const nowT = () => lastNow + (performance.now() - lastPerf) / 1000 + offset;
+$('go').onclick = () => running ? stop() : startMic();
+$('one').onclick = () => { if (core && core.markOne(nowT())) render(curIdx, false); };
+const shift = d => { if (core && curIdx >= 0) { core.ref += d; core.refT = null; render(curIdx, false); } };
+$('bm').onclick = () => shift(1); $('bp').onclick = () => shift(-1);
+$('tm').onclick = () => shift(4); $('tp').onclick = () => shift(-4);
+function retarget(bpm) {
+  opts.lo = Math.max(60, Math.round(bpm / Math.SQRT2)); save();
+  $('range').value = preset.includes(String(opts.lo)) ? String(opts.lo) : 'custom';
+  $('range').querySelector('[value=custom]').textContent = `${opts.lo}–${opts.lo * 2} BPM`;
+  if (core) core.setRange(opts.lo);
+}
+$('half').onclick = () => core && core.locked && retarget(core.bpm / 2);
+$('dbl').onclick = () => core && core.locked && retarget(core.bpm * 2);
+$('hold').onclick = () => { opts.hold = !opts.hold; $('hold').classList.toggle('on2', opts.hold); if (core) core.holdTempo = opts.hold; };
+$('range').onchange = e => { if (e.target.value === 'custom') return; opts.lo = +e.target.value; save(); if (core) core.setRange(opts.lo); };
+$('auto').onchange = e => { opts.auto = e.target.checked; save(); if (core) core.autoReset = opts.auto; };
+$('off').oninput = e => { offset = e.target.value / 1000; $('offv').textContent = e.target.value + ' ms'; save(); };
+$('file').onchange = e => { const f = e.target.files[0]; if (f) startFile(f); e.target.value = ''; };
+if ($('range').value === 'custom') $('range').querySelector('[value=custom]').textContent = `${opts.lo}–${opts.lo * 2} BPM`;
+opts.hold = false;
+}
+</script>
+</body>
+</html>

@@ -14,7 +14,7 @@
    PICTURE: riesige Taktzahl, vier Zählzeit-Felder, Phrasenbalken; Vollbild-Blitz bei 16/32/64.
    COLOUR and TYPE: Schwarz, Weiß, Signalrot; Stufen Weiß/Rot/Gelb/Cyan. Anton für Zahlen, Archivo für Text.
    LAYOUT: eine Spalte, Anzeige oben, große Daumen-Tasten unten. */
-:root{color-scheme:dark;--bg:#0b0b0c;--panel:#17171a;--line:#2a2a2f;--ink:#f4f4f2;--mute:#9a9aa2;--red:#ff2a3d;--yel:#ffd400;--cy:#00e1ff;--lv:var(--ink)}
+:root{color-scheme:dark;--bg:#0b0b0c;--panel:#17171a;--line:#2a2a2f;--ink:#f4f4f2;--mute:#9a9aa2;--red:#ff2a3d;--yel:#ffd400;--cy:#00e1ff;--grn:#3dff7f;--gry:#a9a9b2;--lv:var(--ink)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;
@@ -38,11 +38,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,syste
 .beats div.on.b1{background:var(--red);color:#fff}
 .phr{display:grid;gap:7px;margin-top:14px}
 .ph{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.4em;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.phr{gap:6px}.ph .tr{height:10px}
 .ph b{font:400 18px Anton,Impact,sans-serif;color:var(--ink)}
 .ph .tr{height:12px;background:#222227;border-radius:6px;overflow:hidden}.ph .tr i{display:block;height:100%;width:0;border-radius:6px}
 .ph span{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .flash{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;z-index:5;font:400 clamp(160px,60vw,340px)/1 Anton,Impact,sans-serif;color:#000}
 .flash.go{animation:fl .9s ease-out}
+@keyframes fls{0%{opacity:.6}100%{opacity:0}}
+.flash.soft.go{animation:fls .5s ease-out}
 @keyframes fl{0%{opacity:1}60%{opacity:.85}100%{opacity:0}}
 button,select,label.btn{font:700 16px Archivo,sans-serif;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:14px;min-height:52px;padding:8px 10px;cursor:pointer;touch-action:manipulation}
 button:active{transform:scale(.97)}
@@ -120,7 +123,7 @@ details p,details li{color:#cfcfd3;max-width:65ch}
       <li>Die App hört über das Mikrofon auf Kick-Anschläge, misst daraus das Tempo und läuft mit einem eigenen Raster weiter, auch wenn kurz keine Kick da ist.</li>
       <li>Gesucht wird nur im eingestellten Tempobereich. Das verhindert, dass 250 BPM als 125 erkannt werden. Liegt ein Track außerhalb, zeigt sie die Hälfte oder das Doppelte. Dann ÷2 oder ×2 drücken.</li>
       <li>Wo Takt 1 liegt, kann die App nicht sicher hören. Sie startet beim Einsetzen der Kick nach einem Break oder Intro neu bei Takt 1, weil Drops im Hardcore fast immer dort beginnen. Stimmt das nicht, einmal auf dem ersten Schlag „Jetzt ist Takt 1“ tippen.</li>
-      <li>Hervorgehoben wird der Beginn jedes 16. Takts (weiß), 32. (rot), 64. (gelb), 128. und mehr (cyan). Der Rahmen blinkt im letzten Takt davor.</li>
+      <li>Hervorgehoben wird der Beginn jedes 4. Takts (grau, kurzer Blitz), 8. (grün, kurzer Blitz), 16. (weiß), 32. (rot), 64. (gelb), 128. und mehr (cyan). Vor 16er-Grenzen und größer blinkt der Rahmen im letzten Takt davor.</li>
       <li>Getestet habe ich die Erkennung mit künstlich erzeugten Hardcore-Kicks von 175 bis 400 BPM inklusive Handy-typischem Bassverlust. Mit echter Musik in einem lauten Club kann es schlechter laufen, vor allem bei Kickrolls, Halftime-Parts oder wenn das Handy in der Tasche ist.</li>
       <li>Das Display bleibt an, solange die App läuft (falls der Browser das unterstützt).</li>
     </ul>
@@ -326,8 +329,8 @@ class BeatCore {
 
 {
 const $ = id => document.getElementById(id);
-const LEVELS = [16, 32, 64, 128];
-const COL = n => n >= 128 ? 'var(--cy)' : n >= 64 ? 'var(--yel)' : n >= 32 ? 'var(--red)' : 'var(--ink)';
+const LEVELS = [4, 8, 16, 32, 64, 128];
+const COL = n => n >= 128 ? 'var(--cy)' : n >= 64 ? 'var(--yel)' : n >= 32 ? 'var(--red)' : n >= 16 ? 'var(--ink)' : n >= 8 ? 'var(--grn)' : 'var(--gry)';
 $('phr').innerHTML = LEVELS.map(n => `<div class="ph"><b>${n}</b><div class="tr"><i id="m${n}" style="background:${COL(n)}"></i></div><span id="t${n}">–</span></div>`).join('');
 const beatEls = [...$('beats').children];
 
@@ -409,8 +412,8 @@ function stop() {
 async function requestWake() { try { wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (running && document.visibilityState === 'visible') requestWake(); });
 
-function flash(text, col) {
-  const f = $('flash'); f.textContent = text; f.style.background = col;
+function flash(text, col, soft) {
+  const f = $('flash'); f.textContent = text; f.style.background = col; f.classList.toggle('soft', !!soft);
   f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
 }
 
@@ -425,12 +428,12 @@ function render(idx, isNew) {
   }
   // nächster Phrasenwechsel: Warnung im letzten Takt davor
   const nb = b0 + 1; let lv = 0;
-  if (nb > 0 && nb % 16 === 0) { lv = 16; while (nb % (lv * 2) === 0) lv *= 2; }
+  if (nb > 0 && nb % 16 === 0) { lv = 16; while (nb % (lv * 2) === 0) lv *= 2; }   // Rahmen blinkt erst ab 16er-Grenzen
   const st = $('stage');
   if (lv) { st.style.setProperty('--lv', COL(lv)); st.style.setProperty('--p', (core.P || .25) + 's'); st.classList.add('warn'); }
   else st.classList.remove('warn');
   if (isNew && p.beat === 1) {
-    if (b0 > 0 && b0 % 16 === 0) { let l = 16; while (b0 % (l * 2) === 0) l *= 2; flash(l, COL(l)); }
+    if (b0 > 0 && b0 % 4 === 0) { let l = 4; while (b0 % (l * 2) === 0) l *= 2; flash(l, COL(l), l < 16); }
     else if (b0 === 0) flash('1', 'var(--red)');
   }
 }
